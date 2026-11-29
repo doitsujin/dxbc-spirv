@@ -99,6 +99,7 @@ void legalizeIr(ir::Builder& builder, const CompileOptions& options) {
   }
 
   ir::ArithmeticPass::runLateLoweringPasses(builder, options.arithmeticOptions);
+  ir::RemoveUnusedPass::runPass(builder);
 
   /* Remove unused function parameters and function returns. */
   while (ir::FunctionCleanupPass::runRemoveParameterPass(builder))

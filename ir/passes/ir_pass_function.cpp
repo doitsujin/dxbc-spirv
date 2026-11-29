@@ -2,6 +2,7 @@
 
 #include "ir_pass_function.h"
 #include "ir_pass_propagate_types.h"
+#include "ir_pass_remove_unused.h"
 
 namespace dxbc_spv::ir {
 
@@ -139,6 +140,9 @@ bool FunctionCleanupPass::removeUnusedParameters() {
     m_builder.rewriteOp(function, std::move(newFunctionOp));
     progress = true;
   }
+
+  if (progress)
+    ir::RemoveUnusedPass::runPass(m_builder);
 
   return progress;
 }
