@@ -97,6 +97,11 @@ std::optional<bool> ConditionPass::evaluateBoolExpression(const Op& expr, size_t
   if (expr.isConstant())
     return std::make_optional(bool(expr.getOperand(0)));
 
+  /* Need to clear cache since each expression is evaluated with a
+   * different set of conditions */
+  if (!depth)
+    m_boolOps.clear();
+
   /* Look up cached op if we have one, this helps avoid redundantly
    * evaluating expressions which we can't determine the result of,
    * or when a subexpression is used in both sides of a boolean op. */
