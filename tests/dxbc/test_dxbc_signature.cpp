@@ -601,6 +601,7 @@ void testDxbcSignatureEncodeOsg1() {
     ok(a->getUsedComponentMask() == b->getUsedComponentMask());
       ok(a->getSystemValue() == b->getSystemValue());
     ok(a->getRawScalarType() == b->getRawScalarType());
+    ok(!ir::BasicType(b->getScalarType()).isMinPrecisionType());
 
     a++;
     b++;
