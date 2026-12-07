@@ -53,9 +53,27 @@ void testVariableLengthEncodingInvalid() {
 }
 
 
+void testVariableLengthEncodingFullWidth() {
+  std::array<uint8_t, 9u> data = { };
+
+  for (uint64_t value : { 0x0080000000000000ull, 0x7fffffffffffffffull,
+                         0x8000000000000000ull, 0xff80000000000000ull }) {
+    ok(vle::encodedSize(value) == data.size());
+    ok(vle::encode(value, data.data(), data.size()) == data.size());
+    ok(data[0u] == 0xffu);
+
+    uint64_t decoded = 0u;
+    ok(vle::decode(decoded, data.data(), data.size()) == data.size());
+    ok(decoded == value);
+    ok(!vle::encode(value, data.data(), data.size() - 1u));
+  }
+}
+
+
 void testVariableLengthEncoding() {
   RUN_TEST(testVariableLengthEncodingBasic);
   RUN_TEST(testVariableLengthEncodingInvalid);
+  RUN_TEST(testVariableLengthEncodingFullWidth);
 }
 
 }
