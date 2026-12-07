@@ -140,6 +140,8 @@ private:
 
   void normalizeFinalElementTypes();
 
+  void normalizeTrivialStructType();
+
   bool hasOverlappingVectorAccess() const;
 
   ScalarType determineCommonScalarType() const;

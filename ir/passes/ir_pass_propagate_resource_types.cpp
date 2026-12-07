@@ -115,6 +115,9 @@ void PropagateResourceTypeRewriteInfo::processLocalLayout(bool flatten, bool all
     flattenStructureType();
 
   normalizeFinalElementTypes();
+
+  if (!flatten)
+    normalizeTrivialStructType();
 }
 
 
@@ -662,6 +665,43 @@ void PropagateResourceTypeRewriteInfo::normalizeFinalElementTypes() {
 
     dxbc_spv_assert(e.resolvedType != ScalarType::eVoid &&
                     e.resolvedType != ScalarType::eUnknown);
+  }
+}
+
+
+void PropagateResourceTypeRewriteInfo::normalizeTrivialStructType() {
+  /* If possible rewrite a struct of scalars that all have the same type to
+   * a simple vector. This is more concise and helps some drivers optimize
+   * certain access patterns better. */
+  auto componentCount = newType.getStructMemberCount();
+  auto componentType = newType.getBaseType(0u).getBaseType();
+
+  if (componentCount < 2u || componentCount > 4u)
+    return;
+
+  for (uint32_t i = 1u; i < newType.getStructMemberCount(); i++) {
+    if (newType.getBaseType(i).isVector() ||
+        newType.getBaseType(i) != newType.getBaseType(0))
+      return;
+  }
+
+  /* Construct new type if we verified we can turn this into a vector */
+  Type vectorType(componentType, componentCount);
+
+  for (uint32_t i = 0u; i < newType.getArrayDimensions(); i++)
+    vectorType.addArrayDimension(newType.getArraySize(i));
+
+  newType = vectorType;
+
+  /* Update element mapping accordingly */
+  for (auto& e : elements) {
+    if (e.isUsed()) {
+      dxbc_spv_assert(e.componentIndex < 0);
+      dxbc_spv_assert(e.memberIndex >= 0 && e.memberIndex < int8_t(componentCount));
+
+      e.componentIndex = int8_t(e.memberIndex);
+      e.memberIndex = -1;
+    }
   }
 }
 
