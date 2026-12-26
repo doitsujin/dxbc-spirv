@@ -1782,7 +1782,7 @@ bool Converter::handleIf(ir::Builder& builder, const Instruction& op) {
   ir::SsaDef cond;
 
   if (op.getOpCode() == OpCode::eIf) {
-    cond = loadSrc(builder, op, op.getSrc(0u), ComponentBit::eX, op.getSrc(0u).getSwizzle(getShaderInfo()), ir::ScalarType::eBool);
+    cond = loadSrcModified(builder, op, op.getSrc(0u), ComponentBit::eX, ir::ScalarType::eBool);
   } else if (op.getOpCode() == OpCode::eIfC) {
     ir::SsaDef src0 = loadSrcModified(builder, op, op.getSrc(0u), ComponentBit::eX, ir::ScalarType::eF32);
     ir::SsaDef src1 = loadSrcModified(builder, op, op.getSrc(1u), ComponentBit::eX, ir::ScalarType::eF32);
@@ -2050,6 +2050,9 @@ ir::SsaDef Converter::applySrcModifiers(ir::Builder& builder, ir::SsaDef def, co
   bool partialPrecision = instruction.hasDst() && instruction.getDst().isPartialPrecision();
 
   auto mod = operand.getModifier();
+
+  if (mod == OperandModifier::eNone)
+    return modifiedDef;
 
   if (!type.isFloatType() && mod != OperandModifier::eNot) {
     type = ir::BasicType(partialPrecision ? ir::ScalarType::eMinF16 : ir::ScalarType::eF32, type.getVectorSize());
