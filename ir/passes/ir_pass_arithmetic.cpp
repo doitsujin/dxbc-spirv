@@ -1875,8 +1875,8 @@ std::pair<bool, Builder::iterator> ArithmeticPass::selectFAdd(Builder::iterator 
 
   if (aIsSelect && bIsSelect) {
     /* If we can statically prove that c0 and c1 are mutually exclusive:
-     * select(c0, a, 0) + select(c1, b, c) -> select(c0, a, select(c1, b, c))
-     * select(c0, a, b) + select(c1, c, 0) -> select(c1, c, select(c0, a, b))
+     * select(c0, a, 0) + select(c1, b, c) -> select(c0, a + c, select(c1, b, c))
+     * select(c0, a, b) + select(c1, c, 0) -> select(c1, c + b, select(c0, a, b))
      * Note that this optimization may eliminate a denorm flush. */
     const auto& ac = m_builder.getOpForOperand(a, 0u);
     const auto& at = m_builder.getOpForOperand(a, 1u);
@@ -1888,12 +1888,20 @@ std::pair<bool, Builder::iterator> ArithmeticPass::selectFAdd(Builder::iterator 
 
     if (!ConditionPass::evaluateBooleanAnd(m_builder, ac, bc)) {
       if (isConstantValue(bf, 0.0) || isConstantValue(bf, -0.0)) {
-        m_builder.rewriteOp(op->getDef(), Op::Select(op->getType(), bc.getDef(), bt.getDef(), a.getDef()).setFlags(op->getFlags()));
+        Op newSum = *op;
+        newSum.setOperand(0u, bt.getDef());
+        newSum.setOperand(1u, af.getDef());
+        SsaDef newSumDef = m_builder.addBefore(op->getDef(), newSum);
+        m_builder.rewriteOp(op->getDef(), Op::Select(op->getType(), bc.getDef(), newSumDef, a.getDef()).setFlags(op->getFlags()));
         return std::make_pair(true, op);
       }
 
       if (isConstantValue(af, 0.0) || isConstantValue(af, -0.0)) {
-        m_builder.rewriteOp(op->getDef(), Op::Select(op->getType(), ac.getDef(), at.getDef(), b.getDef()).setFlags(op->getFlags()));
+        Op newSum = *op;
+        newSum.setOperand(0u, at.getDef());
+        newSum.setOperand(1u, bf.getDef());
+        SsaDef newSumDef = m_builder.addBefore(op->getDef(), newSum);
+        m_builder.rewriteOp(op->getDef(), Op::Select(op->getType(), ac.getDef(), newSumDef, b.getDef()).setFlags(op->getFlags()));
         return std::make_pair(true, op);
       }
     }
