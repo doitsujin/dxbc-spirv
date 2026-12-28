@@ -322,18 +322,20 @@ SsaDef ConditionPass::rewriteOp(const Op& base, const Op& expr, size_t count, co
 
   for (uint32_t i = 0u; i < expr.getFirstLiteralOperandIndex(); i++) {
     const auto& oldArg = m_builder.getOpForOperand(expr, i);
-    const auto& newArg = m_builder.getOp(rewriteOp(expr, oldArg, count, conditions, depth));
+    SsaDef oldArgDef = oldArg.getDef();
+    SsaDef newArgDef = rewriteOp(expr, oldArg, count, conditions, depth);
 
-    if (oldArg.getDef() != newArg.getDef()) {
-      newOp.setOperand(i, newArg.getDef());
-      progress = true;
-    }
+    newOp.setOperand(i, newArgDef);
+    progress |= oldArgDef != newArgDef;
   }
 
-  if (progress)
-    return m_builder.addAfter(expr.getDef(), std::move(newOp));
+  if (progress) {
+    auto newDef = m_builder.addAfter(expr.getDef(), std::move(newOp));
+    rewriteDef(expr.getDef(), newDef);
+    return newDef;
+  }
 
-  return expr.getDef();
+  return def;
 }
 
 
@@ -350,12 +352,11 @@ std::pair<bool, Builder::iterator> ConditionPass::handleSelect(Builder::iterator
     auto cond = makeCondition(selector, i == 1u);
 
     const auto& oldArg = m_builder.getOpForOperand(*op, i);
-    const auto& newArg = m_builder.getOp(rewriteOp(*op, oldArg, 1, &cond, 0));
+    SsaDef oldArgDef = oldArg.getDef();
+    SsaDef newArgDef = rewriteOp(*op, oldArg, 1, &cond, 0);
 
-    if (newArg.getDef() != oldArg.getDef()) {
-      newOp.setOperand(i, newArg.getDef());
-      progress = true;
-    }
+    newOp.setOperand(i, newArgDef);
+    progress |= oldArgDef != newArgDef;
   }
 
   if (progress)
@@ -405,12 +406,11 @@ std::pair<bool, Builder::iterator> ConditionPass::handleBooleanOp(Builder::itera
       }
     }
 
-    auto aDef = rewriteOp(*op, a, conditions.size(), conditions.data(), 0);
+    auto oldADef = a.getDef();
+    auto newADef = rewriteOp(*op, a, conditions.size(), conditions.data(), 0);
 
-    if (aDef != a.getDef()) {
-      newOp.setOperand(i, aDef);
-      progress = true;
-    }
+    newOp.setOperand(i, newADef);
+    progress |= oldADef != newADef;
   }
 
   if (progress) {
