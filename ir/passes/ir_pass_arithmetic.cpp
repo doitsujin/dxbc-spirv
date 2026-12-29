@@ -1873,32 +1873,6 @@ std::pair<bool, Builder::iterator> ArithmeticPass::selectFAdd(Builder::iterator 
   bool aIsSelect = a.getOpCode() == OpCode::eSelect;
   bool bIsSelect = b.getOpCode() == OpCode::eSelect;
 
-  if (aIsSelect && bIsSelect) {
-    /* If we can statically prove that c0 and c1 are mutually exclusive:
-     * select(c0, a, 0) + select(c1, b, c) -> select(c0, a, select(c1, b, c))
-     * select(c0, a, b) + select(c1, c, 0) -> select(c1, c, select(c0, a, b))
-     * Note that this optimization may eliminate a denorm flush. */
-    const auto& ac = m_builder.getOpForOperand(a, 0u);
-    const auto& at = m_builder.getOpForOperand(a, 1u);
-    const auto& af = m_builder.getOpForOperand(a, 2u);
-
-    const auto& bc = m_builder.getOpForOperand(b, 0u);
-    const auto& bt = m_builder.getOpForOperand(b, 1u);
-    const auto& bf = m_builder.getOpForOperand(b, 2u);
-
-    if (!ConditionPass::evaluateBooleanAnd(m_builder, ac, bc)) {
-      if (isConstantValue(bf, 0.0) || isConstantValue(bf, -0.0)) {
-        m_builder.rewriteOp(op->getDef(), Op::Select(op->getType(), bc.getDef(), bt.getDef(), a.getDef()).setFlags(op->getFlags()));
-        return std::make_pair(true, op);
-      }
-
-      if (isConstantValue(af, 0.0) || isConstantValue(af, -0.0)) {
-        m_builder.rewriteOp(op->getDef(), Op::Select(op->getType(), ac.getDef(), at.getDef(), b.getDef()).setFlags(op->getFlags()));
-        return std::make_pair(true, op);
-      }
-    }
-  }
-
   if ((aIsSelect || bIsSelect) && (getFpFlags(*op) & OpFlag::eNoSz)) {
     /* select(a, b, 0) + c -> select(a, b + c, c)
      * select(a, 0, b) + c -> select(a, c, b + c) */
