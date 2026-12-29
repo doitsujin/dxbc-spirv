@@ -304,6 +304,9 @@ SsaDef ConditionPass::evaluateOp(const Op& expr, size_t count, const Condition* 
 
 
 SsaDef ConditionPass::rewriteOp(const Op& base, const Op& expr, size_t count, const Condition* conditions, size_t depth) {
+  if (!canOptimizeOp(expr))
+    return expr.getDef();
+
   auto def = evaluateOp(expr, count, conditions, depth);
 
   if (def != expr.getDef())
@@ -633,6 +636,239 @@ ConditionPass::Condition ConditionPass::makeCondition(const Op& cond, bool value
 
 bool ConditionPass::contradicts(const Op& a, const Op& b) const {
   return !evaluateBooleanAnd(m_builder, a, b);
+}
+
+
+bool ConditionPass::canOptimizeOp(const Op& op) const {
+  switch (op.getOpCode()) {
+    /* Constants that we can't do anything with */
+    case OpCode::eConstant:
+    case OpCode::eUndef:
+      return false;
+
+    /* Arithmetic ops */
+    case OpCode::eConvertFtoF:
+    case OpCode::eConvertFtoI:
+    case OpCode::eConvertItoF:
+    case OpCode::eConvertItoI:
+    case OpCode::eConvertF32toPackedF16:
+    case OpCode::eConvertPackedF16toF32:
+    case OpCode::eCast:
+    case OpCode::eConsumeAs:
+    case OpCode::eCompositeExtract:
+    case OpCode::eCompositeConstruct:
+    case OpCode::eCheckSparseAccess:
+    case OpCode::eParamLoad:
+    case OpCode::ePushDataLoad:
+    case OpCode::eInputTargetLoad:
+    case OpCode::eInputLoad:
+    case OpCode::eDescriptorLoad:
+    case OpCode::eBufferQuerySize:
+    case OpCode::eImageQuerySize:
+    case OpCode::eImageQueryMips:
+    case OpCode::eImageQuerySamples:
+    case OpCode::eImageSample:
+    case OpCode::eImageGather:
+    case OpCode::eImageComputeLod:
+    case OpCode::eConstantLoad:
+    case OpCode::ePointer:
+    case OpCode::eInterpolateAtCentroid:
+    case OpCode::eInterpolateAtSample:
+    case OpCode::eInterpolateAtOffset:
+    case OpCode::eFEq:
+    case OpCode::eFNe:
+    case OpCode::eFLt:
+    case OpCode::eFLe:
+    case OpCode::eFGt:
+    case OpCode::eFGe:
+    case OpCode::eFIsNan:
+    case OpCode::eIEq:
+    case OpCode::eINe:
+    case OpCode::eSLt:
+    case OpCode::eSLe:
+    case OpCode::eSGt:
+    case OpCode::eSGe:
+    case OpCode::eULt:
+    case OpCode::eULe:
+    case OpCode::eUGt:
+    case OpCode::eUGe:
+    case OpCode::eBAnd:
+    case OpCode::eBOr:
+    case OpCode::eBEq:
+    case OpCode::eBNe:
+    case OpCode::eBNot:
+    case OpCode::eSelect:
+    case OpCode::eFAbs:
+    case OpCode::eFNeg:
+    case OpCode::eFAdd:
+    case OpCode::eFSub:
+    case OpCode::eFMul:
+    case OpCode::eFMulLegacy:
+    case OpCode::eFMad:
+    case OpCode::eFMadLegacy:
+    case OpCode::eFDiv:
+    case OpCode::eFRcp:
+    case OpCode::eFSqrt:
+    case OpCode::eFRsq:
+    case OpCode::eFExp2:
+    case OpCode::eFLog2:
+    case OpCode::eFLog2Legacy:
+    case OpCode::eFFract:
+    case OpCode::eFRound:
+    case OpCode::eFMin:
+    case OpCode::eFMax:
+    case OpCode::eFDot:
+    case OpCode::eFDotLegacy:
+    case OpCode::eFDotAdd:
+    case OpCode::eFDotAddLegacy:
+    case OpCode::eFClamp:
+    case OpCode::eFSin:
+    case OpCode::eFCos:
+    case OpCode::eFPow:
+    case OpCode::eFPowLegacy:
+    case OpCode::eFSgn:
+    case OpCode::eIAnd:
+    case OpCode::eIOr:
+    case OpCode::eIXor:
+    case OpCode::eINot:
+    case OpCode::eIBitInsert:
+    case OpCode::eUBitExtract:
+    case OpCode::eSBitExtract:
+    case OpCode::eIShl:
+    case OpCode::eSShr:
+    case OpCode::eUShr:
+    case OpCode::eIBitCount:
+    case OpCode::eIBitReverse:
+    case OpCode::eIFindLsb:
+    case OpCode::eSFindMsb:
+    case OpCode::eUFindMsb:
+    case OpCode::eIAdd:
+    case OpCode::eIAddCarry:
+    case OpCode::eISub:
+    case OpCode::eISubBorrow:
+    case OpCode::eIAbs:
+    case OpCode::eINeg:
+    case OpCode::eIMul:
+    case OpCode::eSMulExtended:
+    case OpCode::eUMulExtended:
+    case OpCode::eUDiv:
+    case OpCode::eUMod:
+    case OpCode::eSMin:
+    case OpCode::eSMax:
+    case OpCode::eSClamp:
+    case OpCode::eUMin:
+    case OpCode::eUMax:
+    case OpCode::eUClamp:
+    case OpCode::eUMSad:
+    case OpCode::eEvalIsSame:
+      return true;
+
+    case OpCode::eBufferLoad:
+    case OpCode::eImageLoad: {
+      /* Eliminate redundant loads if the resource is read-only */
+      const auto& descriptorOp = m_builder.getOpForOperand(op, 0u);
+      return descriptorOp.getType() != ScalarType::eUav;
+    }
+
+    /* Ops that may be sensitive to control flow */
+    case OpCode::ePhi:
+    case OpCode::eDerivX:
+    case OpCode::eDerivY:
+    case OpCode::eFunctionCall:
+      return false;
+
+    /* Instructions with observable side effects */
+    case OpCode::eBarrier:
+    case OpCode::eScratchLoad:
+    case OpCode::eScratchStore:
+    case OpCode::eLdsLoad:
+    case OpCode::eLdsStore:
+    case OpCode::eOutputLoad:
+    case OpCode::eOutputStore:
+    case OpCode::eBufferStore:
+    case OpCode::eMemoryLoad:
+    case OpCode::eMemoryStore:
+    case OpCode::eLdsAtomic:
+    case OpCode::eBufferAtomic:
+    case OpCode::eImageAtomic:
+    case OpCode::eCounterAtomic:
+    case OpCode::eMemoryAtomic:
+    case OpCode::eImageStore:
+    case OpCode::eEmitVertex:
+    case OpCode::eEmitPrimitive:
+    case OpCode::eDemote:
+    case OpCode::eRovScopedLockBegin:
+    case OpCode::eRovScopedLockEnd:
+      return false;
+
+    /* Optimization barrier */
+    case OpCode::eDrain:
+      return false;
+
+    /* Ops that we shouldn't reach */
+    case OpCode::eUnknown:
+    case OpCode::eLastDeclarative:
+    case OpCode::eFunction:
+    case OpCode::eFunctionEnd:
+    case OpCode::eLabel:
+    case OpCode::eBranch:
+    case OpCode::eBranchConditional:
+    case OpCode::eSwitch:
+    case OpCode::eUnreachable:
+    case OpCode::eReturn:
+    case OpCode::eEntryPoint:
+    case OpCode::eSemantic:
+    case OpCode::eDebugName:
+    case OpCode::eDebugMemberName:
+    case OpCode::eSetCsWorkgroupSize:
+    case OpCode::eSetGsInstances:
+    case OpCode::eSetGsInputPrimitive:
+    case OpCode::eSetGsOutputVertices:
+    case OpCode::eSetGsOutputPrimitive:
+    case OpCode::eSetPsEarlyFragmentTest:
+    case OpCode::eSetPsDepthGreaterEqual:
+    case OpCode::eSetPsDepthLessEqual:
+    case OpCode::eSetTessPrimitive:
+    case OpCode::eSetTessDomain:
+    case OpCode::eSetTessControlPoints:
+    case OpCode::eSetFpMode:
+    case OpCode::eDclInput:
+    case OpCode::eDclInputBuiltIn:
+    case OpCode::eDclOutput:
+    case OpCode::eDclOutputBuiltIn:
+    case OpCode::eDclSpecConstant:
+    case OpCode::eDclPushData:
+    case OpCode::eDclSampler:
+    case OpCode::eDclCbv:
+    case OpCode::eDclSrv:
+    case OpCode::eDclUav:
+    case OpCode::eDclUavCounter:
+    case OpCode::eDclLds:
+    case OpCode::eDclScratch:
+    case OpCode::eDclTmp:
+    case OpCode::eDclParam:
+    case OpCode::eDclXfb:
+    case OpCode::eDclInputTarget:
+    case OpCode::eScopedIf:
+    case OpCode::eScopedElse:
+    case OpCode::eScopedEndIf:
+    case OpCode::eScopedLoop:
+    case OpCode::eScopedLoopBreak:
+    case OpCode::eScopedLoopContinue:
+    case OpCode::eScopedEndLoop:
+    case OpCode::eScopedSwitch:
+    case OpCode::eScopedSwitchCase:
+    case OpCode::eScopedSwitchDefault:
+    case OpCode::eScopedSwitchBreak:
+    case OpCode::eScopedEndSwitch:
+    case OpCode::eTmpLoad:
+    case OpCode::eTmpStore:
+    case OpCode::Count:
+      break;
+  }
+
+  dxbc_spv_unreachable();
+  return false;
 }
 
 

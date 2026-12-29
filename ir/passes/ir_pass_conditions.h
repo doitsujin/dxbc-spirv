@@ -80,6 +80,8 @@ private:
 
   bool contradicts(const Op& a, const Op& b) const;
 
+  bool canOptimizeOp(const Op& op) const;
+
 };
 
 }
