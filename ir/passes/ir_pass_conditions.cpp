@@ -641,9 +641,25 @@ bool ConditionPass::contradicts(const Op& a, const Op& b) const {
 
 bool ConditionPass::canOptimizeOp(const Op& op) const {
   switch (op.getOpCode()) {
-    /* Constants that we can't do anything with */
+    /* Declarations that we can't do anything with */
+    case OpCode::eDclSpecConstant:
     case OpCode::eConstant:
     case OpCode::eUndef:
+    case OpCode::eDclInput:
+    case OpCode::eDclInputBuiltIn:
+    case OpCode::eDclOutput:
+    case OpCode::eDclOutputBuiltIn:
+    case OpCode::eDclPushData:
+    case OpCode::eDclSampler:
+    case OpCode::eDclCbv:
+    case OpCode::eDclSrv:
+    case OpCode::eDclUav:
+    case OpCode::eDclUavCounter:
+    case OpCode::eDclLds:
+    case OpCode::eDclScratch:
+    case OpCode::eDclParam:
+    case OpCode::eDclXfb:
+    case OpCode::eDclInputTarget:
       return false;
 
     /* Arithmetic ops */
@@ -818,6 +834,7 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eReturn:
     case OpCode::eEntryPoint:
     case OpCode::eSemantic:
+    case OpCode::eDclTmp:
     case OpCode::eDebugName:
     case OpCode::eDebugMemberName:
     case OpCode::eSetCsWorkgroupSize:
@@ -832,23 +849,6 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eSetTessDomain:
     case OpCode::eSetTessControlPoints:
     case OpCode::eSetFpMode:
-    case OpCode::eDclInput:
-    case OpCode::eDclInputBuiltIn:
-    case OpCode::eDclOutput:
-    case OpCode::eDclOutputBuiltIn:
-    case OpCode::eDclSpecConstant:
-    case OpCode::eDclPushData:
-    case OpCode::eDclSampler:
-    case OpCode::eDclCbv:
-    case OpCode::eDclSrv:
-    case OpCode::eDclUav:
-    case OpCode::eDclUavCounter:
-    case OpCode::eDclLds:
-    case OpCode::eDclScratch:
-    case OpCode::eDclTmp:
-    case OpCode::eDclParam:
-    case OpCode::eDclXfb:
-    case OpCode::eDclInputTarget:
     case OpCode::eScopedIf:
     case OpCode::eScopedElse:
     case OpCode::eScopedEndIf:
