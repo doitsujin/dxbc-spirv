@@ -304,6 +304,9 @@ SsaDef ConditionPass::evaluateOp(const Op& expr, size_t count, const Condition* 
 
 
 SsaDef ConditionPass::rewriteOp(const Op& base, const Op& expr, size_t count, const Condition* conditions, size_t depth) {
+  if (expr.isDeclarative() || expr.getOpCode() == OpCode::ePhi)
+    return expr.getDef();
+
   if (!canOptimizeOp(expr))
     return expr.getDef();
 
@@ -313,9 +316,6 @@ SsaDef ConditionPass::rewriteOp(const Op& base, const Op& expr, size_t count, co
     return def;
 
   if (!isOnlyUse(m_builder, expr.getDef(), base.getDef()) || depth > MaxRecursionDepth)
-    return expr.getDef();
-
-  if (expr.isDeclarative() || expr.getOpCode() == OpCode::ePhi)
     return expr.getDef();
 
   /* Recursively rewrite operands */
