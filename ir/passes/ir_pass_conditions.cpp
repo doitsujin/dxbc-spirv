@@ -680,12 +680,6 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eInputLoad:
     case OpCode::eDescriptorLoad:
     case OpCode::eBufferQuerySize:
-    case OpCode::eImageQuerySize:
-    case OpCode::eImageQueryMips:
-    case OpCode::eImageQuerySamples:
-    case OpCode::eImageSample:
-    case OpCode::eImageGather:
-    case OpCode::eImageComputeLod:
     case OpCode::eConstantLoad:
     case OpCode::ePointer:
     case OpCode::eInterpolateAtCentroid:
@@ -779,9 +773,8 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eEvalIsSame:
       return true;
 
-    case OpCode::eBufferLoad:
-    case OpCode::eImageLoad: {
-      /* Eliminate redundant loads if the resource is read-only */
+    case OpCode::eBufferLoad: {
+      /* Assume the order matters for UAV */
       const auto& descriptorOp = m_builder.getOpForOperand(op, 0u);
       return descriptorOp.getType() != ScalarType::eUav;
     }
@@ -791,6 +784,17 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eDerivX:
     case OpCode::eDerivY:
     case OpCode::eFunctionCall:
+      return false;
+
+    /* Don't bother with images, implicit derivatives would be a problem
+     * and there's not much we can reasonably optimize here anyway. */
+    case OpCode::eImageLoad:
+    case OpCode::eImageSample:
+    case OpCode::eImageComputeLod:
+    case OpCode::eImageQuerySize:
+    case OpCode::eImageQueryMips:
+    case OpCode::eImageQuerySamples:
+    case OpCode::eImageGather:
       return false;
 
     /* Instructions with observable side effects */
