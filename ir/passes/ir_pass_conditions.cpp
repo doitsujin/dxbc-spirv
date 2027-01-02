@@ -674,7 +674,6 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eCompositeExtract:
     case OpCode::eCompositeConstruct:
     case OpCode::eCheckSparseAccess:
-    case OpCode::eParamLoad:
     case OpCode::ePushDataLoad:
     case OpCode::eInputTargetLoad:
     case OpCode::eInputLoad:
@@ -819,6 +818,11 @@ bool ConditionPass::canOptimizeOp(const Op& op) const {
     case OpCode::eDemote:
     case OpCode::eRovScopedLockBegin:
     case OpCode::eRovScopedLockEnd:
+      return false;
+
+    /* Need to ignore this too since it hits function
+     * declarations, also nothing to optimize here. */
+    case OpCode::eParamLoad:
       return false;
 
     /* Optimization barrier */
